@@ -15,7 +15,7 @@ interface CtxLike {
 
 interface PiLike {
   on(name: string, handler: (event: any, ctx: any) => unknown): void;
-  registerCommand(name: string, command: { description: string; handler: (args: string, ctx: any) => unknown }): void;
+  registerCommand(name: string, command: { description: string; handler: (args: string, ctx: any) => Promise<void> }): void;
 }
 
 export interface RampartExtensionDeps {
