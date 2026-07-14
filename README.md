@@ -45,6 +45,29 @@ Commands inside Pi:
 - `/rampart-status` — show current status.
 - `/rampart-toggle` — enable or disable masking.
 - `/rampart-reset` — reset the current placeholder table.
+- `/rampart-clean-cache` — remove this extension's Rampart/Hugging Face model cache.
+
+## Model cache and uninstall
+
+Pi does not currently document package uninstall hooks for extensions, so this package cannot automatically clean downloaded model files when you run `pi remove` / `pi uninstall`.
+
+To keep cleanup predictable, the extension configures Transformers.js to use an extension-owned cache directory:
+
+```txt
+~/.pi/agent/rampart-cache/
+```
+
+Before or after uninstalling the package, clean it with either:
+
+```txt
+/rampart-clean-cache
+```
+
+inside Pi, or manually from your shell:
+
+```bash
+rm -rf ~/.pi/agent/rampart-cache
+```
 
 ## Limitations
 

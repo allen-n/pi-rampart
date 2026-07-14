@@ -1,5 +1,7 @@
 import { createGuard as createRampartGuard, type GuardOptions } from "@nationaldesignstudio/rampart";
+import { env as defaultTransformersEnv } from "@huggingface/transformers";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { configureTransformersCache, defaultCacheDir, removeCacheDir as defaultRemoveCacheDir } from "./cache.js";
 import { readConfig, type RampartExtensionConfig } from "./config.js";
 import { RampartGuardManager, type GuardFactory } from "./guard-manager.js";
 import { hasImageContent, maskMessages, revealAssistantMessage, revealValue, type TextGuard } from "./transform.js";
@@ -21,6 +23,9 @@ interface PiLike {
 export interface RampartExtensionDeps {
   readonly env?: Record<string, string | undefined>;
   readonly createGuard?: GuardFactory;
+  readonly transformersEnv?: { cacheDir: string | null | undefined; useFSCache: boolean };
+  readonly cacheDir?: string;
+  readonly removeCacheDir?: (cacheDir: string) => Promise<void>;
 }
 
 function statusText(config: ReturnType<RampartGuardManager["status"]>): string {
@@ -48,6 +53,9 @@ function createWithDefaults(config: RampartExtensionConfig, factory: GuardFactor
 
 export function registerRampartExtension(pi: PiLike, deps: RampartExtensionDeps = {}): void {
   const config = readConfig(deps.env ?? process.env);
+  const cacheDir = deps.cacheDir ?? defaultCacheDir();
+  configureTransformersCache(deps.transformersEnv ?? defaultTransformersEnv, cacheDir);
+  const removeCacheDir = deps.removeCacheDir ?? defaultRemoveCacheDir;
   const manager = createWithDefaults(config, deps.createGuard ?? defaultCreateGuard);
   let warnedAboutImages = false;
 
@@ -119,6 +127,16 @@ export function registerRampartExtension(pi: PiLike, deps: RampartExtensionDeps 
       manager.reset();
       setStatus(ctx, manager);
       notify(ctx, "Rampart placeholder state reset.");
+    },
+  });
+
+  pi.registerCommand("rampart-clean-cache", {
+    description: "Remove Rampart's extension-owned Hugging Face model cache",
+    handler: async (_args: string, ctx: CtxLike) => {
+      manager.reset();
+      await removeCacheDir(cacheDir);
+      setStatus(ctx, manager);
+      notify(ctx, `Removed Rampart model cache at ${cacheDir}.`);
     },
   });
 }

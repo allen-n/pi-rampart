@@ -42,7 +42,7 @@ describe("registerRampartExtension", () => {
     registerRampartExtension(pi, { env: {}, createGuard: async () => fakeGuard() });
 
     expect([...handlers.keys()].sort()).toEqual(["context", "message_end", "session_start", "tool_call"]);
-    expect([...commands.keys()].sort()).toEqual(["rampart-reset", "rampart-status", "rampart-toggle"]);
+    expect([...commands.keys()].sort()).toEqual(["rampart-clean-cache", "rampart-reset", "rampart-status", "rampart-toggle"]);
   });
 
   it("masks context messages before provider calls", async () => {
@@ -86,5 +86,37 @@ describe("registerRampartExtension", () => {
 
     expect(result).toBeUndefined();
     expect(ctx.ui.setStatus).toHaveBeenCalledWith("rampart", "rampart:off");
+  });
+
+  it("configures an extension-owned Transformers cache directory", () => {
+    const { pi } = fakePi();
+    const transformersEnv = { cacheDir: undefined as string | undefined, useFSCache: false };
+
+    registerRampartExtension(pi, {
+      env: {},
+      createGuard: async () => fakeGuard(),
+      transformersEnv,
+      cacheDir: "/tmp/pi-rampart-cache",
+    });
+
+    expect(transformersEnv).toEqual({ cacheDir: "/tmp/pi-rampart-cache", useFSCache: true });
+  });
+
+  it("cleans the configured cache directory on command", async () => {
+    const { pi, commands } = fakePi();
+    const removeCacheDir = vi.fn(async () => undefined);
+    const ctx = fakeCtx();
+
+    registerRampartExtension(pi, {
+      env: {},
+      createGuard: async () => fakeGuard(),
+      cacheDir: "/tmp/pi-rampart-cache",
+      removeCacheDir,
+    });
+
+    await commands.get("rampart-clean-cache")?.handler("", ctx);
+
+    expect(removeCacheDir).toHaveBeenCalledWith("/tmp/pi-rampart-cache");
+    expect(ctx.ui.notify).toHaveBeenCalledWith("Removed Rampart model cache at /tmp/pi-rampart-cache.", "info");
   });
 });
